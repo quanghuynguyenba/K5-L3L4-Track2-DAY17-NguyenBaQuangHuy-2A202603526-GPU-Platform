@@ -1,0 +1,45 @@
+{
+  "n": 8,
+  "seconds": {
+    "w1/sequential": 2.1817197000054875,
+    "w1/threads": 2.082033799997589,
+    "w1/processes": 1.2824468000035267,
+    "w1/async": 2.617773500001931,
+    "w2/sequential": 1.4830203999954392,
+    "w2/threads": 0.23550090000208002,
+    "w2/processes": 0.8680686000006972,
+    "w2/async": 1.5252755999972578,
+    "w3/sequential": 6.259142799994152,
+    "w3/threads": 0.913949900001171,
+    "w3/processes": 1.416897600000084,
+    "w3/async": 0.9284651999987545
+  },
+  "time": 1796141640.3420303,
+  "fingerprint": {
+    "python": "3.12.10",
+    "os": "Windows 11",
+    "machine": "AMD64",
+    "cpu_count": 12,
+    "node_hash": "d6b0735065fc",
+    "time": 1796141640.4165554,
+    "nvidia_smi": {
+      "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+      "driver": "617.42",
+      "memory": "4096 MiB",
+      "uuid_hash": "374f5ff28647"
+    },
+    "torch": "2.6.0+cu124",
+    "torch_cuda": "12.4",
+    "torch_hip": null,
+    "cuda_available": true,
+    "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "capability": [
+      8,
+      6
+    ],
+    "cudnn": 90100,
+    "mps_available": false
+  },
+  "predictions_sha": "7d5250c58f295f54",
+  "predictions_mtime": 1796141409.4506984
+}

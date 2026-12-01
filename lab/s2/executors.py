@@ -25,14 +25,27 @@ def run_threads(fn, tasks, n):
         return list(ex.map(lambda t: fn(*t), tasks))
 
 
+def _call_task(job):
+    """Top-level helper so ProcessPoolExecutor can pickle under spawn."""
+    fn, t = job
+    return fn(*t)
+
+
 def run_processes(fn, tasks, n):
+    # Lambdas are not picklable under spawn — pack (fn, args) for a top-level caller.
     with ProcessPoolExecutor(max_workers=n) as ex:
-        return list(ex.map(lambda t: fn(*t), tasks))
+        return list(ex.map(_call_task, [(fn, t) for t in tasks]))
 
 
 async def run_async(afn, tasks, n):
     """Run `afn(*task)` coroutines with at most n in flight. Return results in task order."""
-    raise NotImplementedError("TODO: section 2, stage 4")
+    sem = asyncio.Semaphore(n)
+
+    async def one(t):
+        async with sem:
+            return await afn(*t)
+
+    return await asyncio.gather(*[one(t) for t in tasks])
 
 
 RUNNERS = {"sequential": run_sequential, "threads": run_threads, "processes": run_processes}

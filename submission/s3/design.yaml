@@ -1,0 +1,50 @@
+# Filled with YOUR S1/S2 evidence. Change app/load story if you pick a different product,
+# but keep evidence numbers exact and keep replicas_peak / in_flight formulas consistent.
+app:
+  name: "LogiX-VN parcel image classifier"
+  one_line: "Sorting-station cameras classify parcel photos so routes can divert damaged or mislabeled packages"
+load:
+  peak_rps: 200                 # 50 stations × ~4 images/s at peak shift
+  peak_to_avg: 3.0              # night shift much quieter than evening peak
+  slo_p95_ms: 200               # end-to-end classify+ack before belt advances
+  assumption_why: "Assumes 50 active stations (LogiX fiction) each capturing ~4 crops/s in peak hour; SLO from belt timing (~200 ms budget)."
+tiers:
+  - name: api-gateway
+    kind: Deployment
+    bound: io
+    load_share: 1.0
+    per_replica_rps: 400        # light auth + enqueue; IO/async friendly (S2 W3)
+    target_util: 0.7
+    replicas_peak: 1            # ceil(200*1.0 / (400*0.7)) = ceil(0.714) = 1
+    replicas_min: 1
+    latency_s: 0.010
+    in_flight: 2.0              # L = 200 * 0.010
+    cold_start_s: 2.0
+    scale_signal: concurrency
+    gpu: {type: none, per_replica: 0, sharing: none}
+  - name: gpu-infer
+    kind: Deployment
+    bound: gpu
+    load_share: 1.0
+    # Conservative serving X (smaller batches / headroom) derived from S1 X_gpu≈1912 img/s
+    per_replica_rps: 80
+    target_util: 0.7
+    replicas_peak: 4            # ceil(200*1.0 / (80*0.7)) = ceil(3.571) = 4
+    replicas_min: 1
+    latency_s: 0.020            # ~model+queue inside tier (S1 p95 was ~6 ms raw; leave margin)
+    in_flight: 4.0              # L = 200 * 0.020
+    cold_start_s: 0.14337450000311946   # from results/s1.json T_cold_s
+    scale_signal: queue_depth   # S2: CPU policy failed on IO; queue policy p95_wait=1s
+    gpu: {type: "nvidia-l4", per_replica: 1, sharing: dedicated}
+evidence:
+  from_s1: {X_gpu_img_s: 1912.2138933606507, T_cold_s: 0.14337450000311946}
+  from_s2: {queue_policy_p95_wait_s: 1, cpu_policy_p95_wait_s: 142}
+cost:
+  gpu_hour_usd: 0.80            # illustrative L4 cloud list price class
+  gpu_hours_per_day_min: 24     # 1 GPU × 24 h floor
+  gpu_hours_per_day_peak: 96    # 4 GPU × 24 h if peak held all day (upper bound)
+  usd_per_1k_requests: 0.011    # rough: peak day cost / daily requests (see DESIGN.md)
+failure_modes:
+  - {what: "Belt camera burst fills infer queue while workers still cold-starting", detect: "queue_depth and p95_wait_s rising; ready < desired", respond: "queue-based autoscaler (S2 policy); shed noncritical reclassify; keep min replicas warm"}
+  - {what: "One depot shard skews parcel traffic onto few GPU pods", detect: "per-pod QPS imbalance >1.25 like S2 shard metric", respond: "hash full parcel_id (stable digest), not depot code; rebalance Service"}
+  - {what: "Model weights fail to load after node drain → ready but wrong answers", detect: "readinessProbe /healthz/model fails; prediction agreement drop", respond: "block Ready until weights checksum OK; rollback Deployment revision"}

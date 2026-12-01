@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  labels:
+    app: logix-parcel-classifier
+    tier: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: logix-parcel-classifier
+      tier: api-gateway
+  template:
+    metadata:
+      labels:
+        app: logix-parcel-classifier
+        tier: api-gateway
+    spec:
+      containers:
+        - name: api
+          image: logix/parcel-api:s2
+          ports:
+            - containerPort: 8000
+              name: http
+          resources:
+            requests:
+              cpu: "500m"
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 5
+          env:
+            - name: INFER_URL
+              value: http://gpu-infer
+            - name: SCALE_SIGNAL
+              value: queue_depth
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gpu-infer-queue-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: gpu-infer
+  minReplicas: 1
+  maxReplicas: 16
+  metrics:
+    - type: External
+      external:
+        metric:
+          name: infer_queue_depth
+        target:
+          type: AverageValue
+          averageValue: "20"
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 30

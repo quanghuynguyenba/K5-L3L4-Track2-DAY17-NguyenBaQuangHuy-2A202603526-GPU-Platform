@@ -7,11 +7,18 @@ There are two separate problems in the code below.
 """
 from __future__ import annotations
 
+import hashlib
+
 
 def shard_key(parcel_id: str) -> str:
     # parcel ids look like "HCM-0042-0000137": depot - route - sequence
-    return parcel_id.split("-")[0]
+    # Keying only on depot collapses many parcels onto few workers → imbalance.
+    # Use the full id so keys are unique and loads can spread evenly.
+    return parcel_id
 
 
 def shard_of(key: str, n: int) -> int:
-    return hash(key) % n
+    # Built-in hash() is salted per process, so ranks disagree across workers
+    # (duplicates + missing). Use a stable digest instead.
+    digest = hashlib.md5(key.encode("utf-8")).hexdigest()
+    return int(digest, 16) % n
